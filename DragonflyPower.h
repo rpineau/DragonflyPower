@@ -10,7 +10,7 @@
 #include <ctype.h>
 #include <memory.h>
 
-#ifdef SB_WIN_BUILD
+#ifdef WIN32
 #include <time.h>
 #include <WinSock2.h>
 #else

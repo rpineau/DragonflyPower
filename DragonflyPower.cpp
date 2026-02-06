@@ -57,10 +57,19 @@ int CDragonflyPower::deviceCommand(std::string sCmd, std::string &sResp, int nTi
     m_sLogFile.flush();
 #endif
 
-
-#if defined SB_LINUX_BUILD || defined SB_MAC_BUILD
-    // Mac and Unix use a timeval struct to set the timout
-    // Set timeout to MAX_TIMEOUT (multiply by 1000 as MAX_TIMEOUT is in ms)
+    // Set timeout to MAX_TIMEOUT (MAX_TIMEOUT is in ms)
+#ifdef WIN32
+    tvwin = MAX_TIMEOUT;
+    nErr = setsockopt(m_iSockfd, SOL_SOCKET, SO_RCVTIMEO, (const char *)&tvwin, sizeof(tvwin));
+    if (nErr) {
+        return COMMAND_FAILED;
+    }
+    nErr = setsockopt(m_iSockfd, SOL_SOCKET, SO_SNDTIMEO, (const char *)&tvwin, sizeof(tvwin));
+    if (nErr) {
+        return COMMAND_FAILED;
+    }
+#else
+    // Posix systems use a timeval struct to set the timout
     struct timeval tv;
     tv.tv_sec = 0;
     tv.tv_usec = MAX_TIMEOUT*1000;
@@ -75,19 +84,7 @@ int CDragonflyPower::deviceCommand(std::string sCmd, std::string &sResp, int nTi
     }
 #endif
 
-#ifdef WIN32
-    // Timeout measured in milliseconds
-    // Set timeout to MAX_TIMEOUT (MAX_TIMEOUT is in ms)
-    tvwin = MAX_TIMEOUT;
-    nErr = setsockopt(m_iSockfd, SOL_SOCKET, SO_RCVTIMEO, (const char *)&tvwin, sizeof(tvwin));
-    if (nErr) {
-        return COMMAND_FAILED;
-    }
-    nErr = setsockopt(m_iSockfd, SOL_SOCKET, SO_SNDTIMEO, (const char *)&tvwin, sizeof(tvwin));
-    if (nErr) {
-        return COMMAND_FAILED;
-    }
-#endif
+
 
     // Send command to the Dragonfly
     ulBytesWrite = sendto(m_iSockfd, sCmd.c_str(), sCmd.size(), 0,  (const sockaddr*) &m_Serveraddr,  m_nServerlen);
@@ -237,9 +234,11 @@ void CDragonflyPower::Disconnect()
 {
     if(m_bIsConnected) {
 #ifdef WIN32
-        if (m_iSockfd != -1) closesocket(m_iSockfd);
+        if (m_iSockfd != -1)
+            closesocket(m_iSockfd);
 #else
-        if (m_iSockfd != -1) close(m_iSockfd);
+        if (m_iSockfd != -1)
+            close(m_iSockfd);
 #endif
         m_iSockfd = -1;
     }
